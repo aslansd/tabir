@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>tabir — Causal Mechanistic Interpretability Workstation</title>
+<style>
+  :root {
+    --bg: #0c1118;
+    --panel: #131b26;
+    --panel-alt: #1a2433;
+    --border: #273549;
+    --text: #e6edf5;
+    --muted: #8ea0b8;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+  }
+  .brand span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .status-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .pill {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .ask-bar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 18px;
+    background: #0f1620;
+    border-bottom: 1px solid var(--border);
+  }
+  .ask-bar input {
+    flex: 1;
+  }
+  main {
+    display: grid;
+    grid-template-columns: minmax(340px, 44%) 1fr;
+    gap: 14px;
+    padding: 14px 18px 28px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; }
+  }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  input, select, textarea, button {
+    font-family: inherit;
+    font-size: 13px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    color: var(--text);
+    padding: 7px 10px;
+  }
+  textarea {
+    width: 100%;
+    resize: vertical;
+    font-family: var(--mono);
+  }
+  button {
+    cursor: pointer;
+    background: #1d3557;
+    border-color: #2b4c7e;
+    font-weight: 600;
+  }
+  button:hover { background: #264775; }
+  button.primary { background: #0284c7; border-color: #0369a1; }
+  button.primary:hover { background: #0369a1; }
+  button.danger { background: #7f1d1d; border-color: #991b1b; }
+  button.small { padding: 3px 8px; font-size: 11px; }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  label.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .token-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .tok-chip {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: transform 0.08s ease;
+  }
+  .tok-chip:hover { transform: translateY(-1px); }
+  .tok-chip.active {
+    outline: 2px solid var(--accent);
+    border-color: var(--accent);
+  }
+  .feat-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .feat-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 9px;
+    background: var(--panel-alt);
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .feat-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .bar-track {
+    height: 6px;
+    background: #0c1118;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+  }
+  .bar-fill.pos { background: var(--green); }
+  .bar-fill.neg { background: var(--red); }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .tab-btn {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #081018;
+    border-color: var(--accent);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  th, td {
+    padding: 5px 7px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .metric-box {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .metric-box .k {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .metric-box .v {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .heatmap-wrap {
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  .hm-table td {
+    text-align: center;
+    font-size: 11px;
+    padding: 4px 5px;
+    border: 1px solid #0c1118;
+  }
+  pre.out {
+    background: #0a0f15;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    margin: 8px 0 0;
+  }
+  .err { color: var(--red); font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>tabir</h1>
+    <span>On-Device Causal Mechanistic Interpretability Workstation</span>
+  </div>
+  <div class="status-pills" id="status-pills">
+    <span class="pill">Loading runtime...</span>
+  </div>
+</header>
+
+<div class="ask-bar">
+  <input id="ask-input" type="text" placeholder="Lab Router (FunctionGemma): e.g. Steer feature 1 by 8.0 on 'The Eiffel Tower is located in'" />
+  <button id="ask-btn" class="primary">Ask Lab</button>
+</div>
+<div id="ask-output" style="padding:0 18px;"></div>
+
+<main>
+  <!-- LEFT PANE: Microscope, Steering Deck, Feature Search -->
+  <section class="pane">
+    <div class="card">
+      <h2>
+        <span>1. Token Microscope</span>
+        <span class="muted" id="trace-meta"></span>
+      </h2>
+      <textarea id="prompt-input" rows="2">The Eiffel Tower is located in</textarea>
+      <div class="row" style="margin-top:8px;">
+        <button id="trace-btn" class="primary">Run Trace</button>
+        <label class="muted">Top-K
+          <input id="trace-topk" type="number" value="6" min="1" max="20" style="width:62px;" />
+        </label>
+      </div>
+      <div id="token-ribbon" class="token-ribbon"></div>
+      <div id="token-features" class="feat-list"></div>
+      <div id="next-tokens"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>2. Causal Steering &amp; Ablation Deck</span></h2>
+      <div class="grid-2">
+        <label class="field">SAE Feature ID
+          <input id="steer-fid" type="number" value="1" min="0" />
+        </label>
+        <label class="field">Intervention Mode
+          <select id="steer-mode">
+            <option value="add">add (additive steering)</option>
+            <option value="clamp">clamp (pin activation)</option>
+            <option value="scale">scale (multiply)</option>
+            <option value="ablate_zero">ablate_zero (necessity)</option>
+            <option value="ablate_mean">ablate_mean</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid-2" style="margin-top:8px;">
+        <label class="field">Strength / Value (<span id="steer-val-lbl">8.0</span>)
+          <input id="steer-val-range" type="range" min="-20" max="50" step="0.5" value="8" />
+        </label>
+        <label class="field">Exact Value
+          <input id="steer-val" type="number" step="0.5" value="8.0" />
+        </label>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <label class="muted">Rollout tokens
+          <input id="steer-rollout" type="number" value="6" min="0" max="32" style="width:62px;" />
+        </label>
+        <label class="muted">
+          <input id="steer-err" type="checkbox" checked /> Error-preserving splice
+        </label>
+        <button id="steer-btn" class="primary">Run Intervention</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span>3. Semantic Feature Dictionary</span></h2>
+      <div class="row">
+        <input id="search-input" type="text" placeholder="Search concepts (e.g. France, negation, neuroscience)..." style="flex:1;" />
+        <button id="search-btn">Search</button>
+      </div>
+      <div id="search-results" class="feat-list"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT PANE: Causal Lab Tabs -->
+  <section class="pane">
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-intervene">Intervention Diff</button>
+        <button class="tab-btn" data-tab="tab-lens">Logit Lens</button>
+        <button class="tab-btn" data-tab="tab-patch">Activation Patching</button>
+        <button class="tab-btn" data-tab="tab-eval">ScopeBench &amp; Geometry</button>
+        <button class="tab-btn" data-tab="tab-artifacts">Artifacts</button>
+      </div>
+
+      <!-- TAB 1: INTERVENTION DIFF -->
+      <div id="tab-intervene" class="tab-panel active">
+        <div id="intervene-view" class="muted">
+          Click a feature in the Token Microscope or run an intervention on the left to inspect logit shifts, KL divergence, and steered rollouts.
+        </div>
+      </div>
+
+      <!-- TAB 2: LOGIT LENS -->
+      <div id="tab-lens" class="tab-panel">
+        <div class="row">
+          <input id="lens-target" type="text" value="Paris" placeholder="Target token (e.g. Paris or ' Paris')" />
+          <label class="muted">
+            <input id="lens-compare-steer" type="checkbox" /> Overlay current Steering Deck edit
+          </label>
+          <button id="lens-btn" class="primary">Run Logit Lens</button>
+        </div>
+        <div id="lens-view" style="margin-top:10px;" class="muted">
+          Run Logit Lens to project every transformer layer through RMSNorm + unembedding.
+        </div>
+      </div>
+
+      <!-- TAB 3: ACTIVATION PATCHING -->
+      <div id="tab-patch" class="tab-panel">
+        <div class="grid-2">
+          <label class="field">Clean Prompt
+            <input id="patch-clean" type="text" value="The Eiffel Tower is located in" />
+          </label>
+          <label class="field">Corrupted Prompt
+            <input id="patch-corrupt" type="text" value="The Tokyo Tower is located in" />
+          </label>
+          <label class="field">Target Token
+            <input id="patch-target" type="text" value="Paris" />
+          </label>
+          <label class="field">Foil Token
+            <input id="patch-foil" type="text" value="Tokyo" />
+          </label>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <select id="patch-mode">
+            <option value="denoising">denoising (clean -> corrupt)</option>
+            <option value="noising">noising (corrupt -> clean)</option>
+          </select>
+          <label class="muted">
+            <input id="patch-sae" type="checkbox" checked /> Rank single-latent SAE patches
+          </label>
+          <button id="patch-btn" class="primary">Run Patch Grid</button>
+        </div>
+        <div id="patch-view" style="margin-top:10px;" class="muted">
+          Sweeps every (Layer, Token Position) cell to localize causal circuits.
+        </div>
+      </div>
+
+      <!-- TAB 4: SCOPEBENCH & GEOMETRY -->
+      <div id="tab-eval" class="tab-panel">
+        <div class="row">
+          <button id="eval-btn" class="primary">Run ScopeBench (4-Axis)</button>
+          <button id="geo-btn">Run Geometry &amp; CKA</button>
+          <label class="muted">
+            <input id="geo-use-steer" type="checkbox" /> Measure steered CKA drift
+          </label>
+        </div>
+        <div id="eval-view" style="margin-top:10px;" class="muted">
+          Evaluate causal Necessity, Sufficiency, Selectivity, Reconstruction fidelity, Linear CKA, and Participation Ratio.
+        </div>
+        <div id="geo-view" style="margin-top:12px;"></div>
+      </div>
+
+      <!-- TAB 5: ARTIFACTS -->
+      <div id="tab-artifacts" class="tab-panel">
+        <div class="row">
+          <button id="artifacts-btn">Refresh Workspace Artifacts</button>
+        </div>
+        <div id="artifacts-view" style="margin-top:10px;" class="muted">Loading...</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const state = { trace: null, selectedPos: 0, status: null };
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function apiPost(path, payload) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tabId);
+  });
+  document.querySelectorAll(".tab-panel").forEach((p) => {
+    p.classList.toggle("active", p.id === tabId);
+  });
+}
+
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+const valRange = document.getElementById("steer-val-range");
+const valInput = document.getElementById("steer-val");
+const valLbl = document.getElementById("steer-val-lbl");
+valRange.addEventListener("input", () => {
+  valInput.value = valRange.value;
+  valLbl.textContent = Number(valRange.value).toFixed(1);
+});
+valInput.addEventListener("input", () => {
+  valLbl.textContent = Number(valInput.value || 0).toFixed(1);
+});
+
+function loadIntoDeck(fid, mode = "add") {
+  document.getElementById("steer-fid").value = fid;
+  document.getElementById("steer-mode").value = mode;
+  switchTab("tab-intervene");
+}
+
+async function loadStatus() {
+  try {
+    const data = await (await fetch("/api/status")).json();
+    state.status = data;
+    document.getElementById("status-pills").innerHTML = [
+      `model: ${esc(data.subject_model)}`,
+      `device: ${esc(data.device)}`,
+      `hook: L${data.layer}.${esc(data.site)}`,
+      `sae: ${esc(data.sae.sae_id)} (${data.sae.d_sae})`,
+      `indexed: ${data.indexed_features}`,
+    ].map((t) => `<span class="pill">${t}</span>`).join("");
+
+    // Adjust default target/foil hints for real Gemma tokenizers (leading space)
+    if (!String(data.subject_model).startsWith("mock")) {
+      document.getElementById("lens-target").value = " Paris";
+      document.getElementById("patch-target").value = " Paris";
+      document.getElementById("patch-foil").value = " Tokyo";
+      valRange.max = "400";
+      valRange.min = "-100";
+    }
+  } catch (err) {
+    document.getElementById("status-pills").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+  }
+}
+
+function renderSelectedToken() {
+  const bundle = state.trace;
+  if (!bundle) return;
+  const tok = bundle.tokens[state.selectedPos];
+  if (!tok) return;
+
+  document.querySelectorAll(".tok-chip").forEach((el) => {
+    el.classList.toggle("active", Number(el.dataset.pos) === state.selectedPos);
+  });
+
+  const maxAct = Math.max(1e-6, ...tok.top_features.map((f) => f.activation));
+  const items = tok.top_features.map((f) => {
+    const pct = Math.min(100, (f.activation / maxAct) * 100);
+    const lbl = f.label ? ` <span style="color:var(--accent)">(${esc(f.label)})</span>` : "";
+    return `
+      <div class="feat-item">
+        <div>
+          <div class="feat-meta">#${f.feature_id}${lbl} — act=${f.activation.toFixed(3)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+        </div>
+        <div class="row">
+          <button class="small" onclick="loadIntoDeck(${f.feature_id}, 'add')">Steer</button>
+          <button class="small danger" onclick="loadIntoDeck(${f.feature_id}, 'ablate_zero')">Ablate</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  document.getElementById("token-features").innerHTML = `
+    <div class="muted">Position ${tok.position} <code>${esc(tok.token_str)}</code> | L0=${tok.l0} | R&sup2;=${tok.reconstruction_r2.toFixed(3)}</div>
+    ${items || '<div class="muted">No active latents above JumpReLU threshold.</div>'}
+  `;
+}
+
+async function runTrace() {
+  const prompt = document.getElementById("prompt-input").value;
+  const top_k = Number(document.getElementById("trace-topk").value || 6);
+  document.getElementById("token-features").innerHTML = '<div class="muted">Running hooked forward pass...</div>';
+  try {
+    const bundle = await apiPost("/api/trace", { prompt, top_k });
+    state.trace = bundle;
+    state.selectedPos = Math.max(0, bundle.tokens.length - 1);
+    const m = bundle.reconstruction_metrics || {};
+    document.getElementById("trace-meta").textContent =
+      `L0=${m.mean_l0 ?? "-"} | R²=${m.explained_variance_r2 ?? "-"} | daftar=${bundle.daftar_run_id ?? "-"}`;
+
+    const maxL0 = Math.max(1, ...bundle.tokens.map((t) => t.l0));
+    document.getElementById("token-ribbon").innerHTML = bundle.tokens.map((t) => {
+      const alpha = 0.12 + 0.45 * (t.l0 / maxL0);
+      return `<span class="tok-chip" data-pos="${t.position}" style="background:rgba(56,189,248,${alpha.toFixed(2)})" title="pos ${t.position} | L0=${t.l0}">${esc(t.token_str)}</span>`;
+    }).join("");
+
+    document.querySelectorAll(".tok-chip").forEach((el) => {
+      el.addEventListener("click", () => {
+        state.selectedPos = Number(el.dataset.pos);
+        renderSelectedToken();
+      });
+    });
+
+    renderSelectedToken();
+
+    const rows = (bundle.top_next_tokens || []).slice(0, 6).map((nt, i) => `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td><code>${esc(nt.token_str)}</code></td>
+        <td class="num">${nt.logit.toFixed(3)}</td>
+        <td class="num">${(nt.prob * 100).toFixed(2)}%</td>
+      </tr>`).join("");
+    document.getElementById("next-tokens").innerHTML = `
+      <table>
+        <thead><tr><th class="num">#</th><th>Next Token</th><th class="num">Logit</th><th class="num">Prob</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } catch (err) {
+    document.getElementById("token-features").innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+async function runIntervene() {
+  switchTab("tab-intervene");
+  const view = document.getElementById("intervene-view");
+  view.innerHTML = '<div class="muted">Running error-preserving SAE intervention...</div>';
+  try {
+    const payload = {
+      prompt: document.getElementById("prompt-input").value,
+      feature_id: Number(document.getElementById("steer-fid").value),
+      kind: document.getElementById("steer-mode").value,
+      value: Number(document.getElementById("steer-val").value),
+      preserve_error: document.getElementById("steer-err").checked,
+      max_new_tokens: Number(document.getElementById("steer-rollout").value || 0),
+    };
+    const rep = await apiPost("/api/intervene", payload);
+    const maxDelta = Math.max(
+      0.5,
+      ...rep.promoted_tokens.map((t) => Math.abs(t.delta_logit)),
+      ...rep.demoted_tokens.map((t) => Math.abs(t.delta_logit))
+    );
+    const renderRows = (list, cls) => list.slice(0, 6).map((t) => {
+      const w = Math.min(100, (Math.abs(t.delta_logit) / maxDelta) * 100);
+      return `
+        <tr>
+          <td><code>${esc(t.token_str)}</code></td>
+          <td class="num">${t.delta_logit >= 0 ? "+" : ""}${t.delta_logit.toFixed(3)}</td>
+          <td style="width:90px;"><div class="bar-track"><div class="bar-fill ${cls}" style="width:${w.toFixed(1)}%"></div></div></td>
+          <td class="num">${(t.baseline_prob * 100).toFixed(1)}% &rarr; ${(t.intervened_prob * 100).toFixed(1)}%</td>
+        </tr>`;
+    }).join("");
+
+    const rolloutHtml = (rep.baseline_completion || rep.intervened_completion) ? `
+      <pre class="out">Baseline:   ${esc(rep.prompt + rep.baseline_completion)}
+Intervened: ${esc(rep.prompt + rep.intervened_completion)}</pre>` : "";
+
+    view.innerHTML = `
+      <div class="metrics-grid">
+        <div class="metric-box"><div class="k">KL(base || int)</div><div class="v">${rep.kl_divergence.toFixed(4)}</div></div>
+        <div class="metric-box"><div class="k">JS Divergence</div><div class="v">${rep.js_divergence.toFixed(4)}</div></div>
+        <div class="metric-box"><div class="k">CE Loss Shift</div><div class="v">${rep.ce_loss_baseline.toFixed(2)} &rarr; ${rep.ce_loss_intervened.toFixed(2)}</div></div>
+        <div class="metric-box"><div class="k">daftar Run</div><div class="v" style="font-size:13px;">${esc(rep.daftar_run_id || "-")}</div></div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <strong style="color:var(--green)">Promoted Tokens</strong>
+          <table><thead><tr><th>Token</th><th class="num">&Delta;Logit</th><th></th><th class="num">Prob</th></tr></thead>
+          <tbody>${renderRows(rep.promoted_tokens, "pos")}</tbody></table>
+        </div>
+        <div>
+          <strong style="color:var(--red)">Demoted Tokens</strong>
+          <table><thead><tr><th>Token</th><th class="num">&Delta;Logit</th><th></th><th class="num">Prob</th></tr></thead>
+          <tbody>${renderRows(rep.demoted_tokens, "neg")}</tbody></table>
+        </div>
+      </div>
+      ${rolloutHtml}
+    `;
+  } catch (err) {
+    view.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+function buildLineChartSvg(series, width = 540, height = 160, yMax = 1.0) {
+  const padL = 36, padR = 14, padT = 12, padB = 24;
+  const w = width - padL - padR;
+  const h = height - padT - padB;
+  const n = Math.max(2, series[0].values.length);
+  const paths = series.map((s) => {
+    const pts = s.values.map((v, i) => {
+      const x = padL + (i / (n - 1)) * w;
+      const y = padT + h - (Math.max(0, Math.min(yMax, v)) / yMax) * h;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+    return `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${pts}" />`;
+  }).join("");
+
+  return `
+    <svg viewBox="0 0 ${width} ${height}" style="width:100%;max-width:${width}px;background:#0a0f15;border:1px solid var(--border);border-radius:6px;">
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + h}" stroke="#334155" />
+      <line x1="${padL}" y1="${padT + h}" x2="${padL + w}" y2="${padT + h}" stroke="#334155" />
+      <text x="6" y="${padT + 8}" fill="#8ea0b8" font-size="10">${yMax.toFixed(1)}</text>
+      <text x="6" y="${padT + h}" fill="#8ea0b8" font-size="10">0.0</text>
+      <text x="${padL}" y="${height - 6}" fill="#8ea0b8" font-size="10">L0</text>
+      <text x="${padL + w - 22}" y="${height - 6}" fill="#8ea0b8" font-size="10">L${n - 1}</text>
+      ${paths}
+    </svg>`;
+}
+
+async function runLogitLens() {
+  const view = document.getElementById("lens-view");
+  view.innerHTML = '<div class="muted">Projecting residual stream across all layers...</div>';
+  try {
+    const payload = {
+      prompt: document.getElementById("prompt-input").value,
+      target_token: document.getElementById("lens-target").value || null,
+    };
+    if (document.getElementById("lens-compare-steer").checked) {
+      payload.feature_id = Number(document.getElementById("steer-fid").value);
+      payload.kind = document.getElementById("steer-mode").value;
+      payload.value = Number(document.getElementById("steer-val").value);
+    }
+    const rep = await apiPost("/api/logit-lens", payload);
+    let svgHtml = "";
+    if (rep.target_token) {
+      const series = [{ color: "#38bdf8", values: rep.layers.map((l) => l.target_token_prob || 0) }];
+      if (rep.baseline_layers) {
+        series.unshift({ color: "#94a3b8", values: rep.baseline_layers.map((l) => l.target_token_prob || 0) });
+      }
+      svgHtml = `<div style="margin-bottom:8px;">${buildLineChartSvg(series)}</div>`;
+    }
+    const rows = rep.layers.map((l, idx) => {
+      const top1 = l.top_tokens[0];
+      const baseP = rep.baseline_layers ? rep.baseline_layers[idx].target_token_prob : null;
+      const targetCol = rep.target_token
+        ? `<td class="num">${((l.target_token_prob || 0) * 100).toFixed(2)}% (#${l.target_token_rank})</td>`
+        : "";
+      const baseCol = baseP !== null
+        ? `<td class="num">${(baseP * 100).toFixed(2)}%</td>`
+        : "";
+      return `<tr>
+        <td class="num">L${l.layer}</td>
+        <td><code>${esc(top1.token_str)}</code></td>
+        <td class="num">${(top1.prob * 100).toFixed(1)}%</td>
+        <td class="num">${l.entropy.toFixed(2)}</td>
+        ${baseCol}${targetCol}
+      </tr>`;
+    }).join("");
+
+    view.innerHTML = `
+      <div class="muted" style="margin-bottom:6px;">
+        Lens <code>${esc(rep.lens_id)}</code> | pos ${rep.position} <code>${esc(rep.token_str)}</code> | daftar=${esc(rep.daftar_run_id || "-")}
+      </div>
+      ${svgHtml}
+      <table>
+        <thead><tr>
+          <th class="num">Layer</th><th>Top-1</th><th class="num">Prob</th><th class="num">Entropy</th>
+          ${rep.baseline_layers ? '<th class="num">Base P</th>' : ""}
+          ${rep.target_token ? `<th class="num">P(${esc(rep.target_token)})</th>` : ""}
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } catch (err) {
+    view.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+async function runPatch() {
+  const view = document.getElementById("patch-view");
+  view.innerHTML = '<div class="muted">Running Layer &times; Position activation patching grid...</div>';
+  try {
+    const rep = await apiPost("/api/patch", {
+      clean_prompt: document.getElementById("patch-clean").value,
+      corrupted_prompt: document.getElementById("patch-corrupt").value,
+      target_token: document.getElementById("patch-target").value,
+      foil_token: document.getElementById("patch-foil").value,
+      mode: document.getElementById("patch-mode").value,
+      with_sae: document.getElementById("patch-sae").checked,
+    });
+    const layers = [...new Set(rep.grid.map((c) => c.layer))].sort((a, b) => a - b);
+    const positions = [...new Set(rep.grid.map((c) => c.position))].sort((a, b) => a - b);
+    const cellMap = new Map(rep.grid.map((c) => [`${c.layer}:${c.position}`, c]));
+    const tokHeaders = positions.map((p) => {
+      const sample = cellMap.get(`${layers[0]}:${p}`);
+      return `<th>${p}<br>${esc(sample ? sample.token_str : "")}</th>`;
+    }).join("");
+
+    const gridRows = layers.map((l) => {
+      const tds = positions.map((p) => {
+        const c = cellMap.get(`${l}:${p}`);
+        const v = c ? c.recovery : 0;
+        const clamped = Math.max(-1, Math.min(1, v));
+        const bg = clamped >= 0
+          ? `rgba(52, 211, 153, ${(0.08 + 0.72 * clamped).toFixed(2)})`
+          : `rgba(248, 113, 113, ${(0.08 + 0.72 * Math.abs(clamped)).toFixed(2)})`;
+        return `<td style="background:${bg}" title="L${l} pos ${p}: diff=${c ? c.logit_diff : 0}">${(v * 100).toFixed(0)}%</td>`;
+      }).join("");
+      return `<tr><th>L${l}</th>${tds}</tr>`;
+    }).join("");
+
+    const saeRows = (rep.top_sae_features || []).map((f) => `
+      <tr>
+        <td>#${f.feature_id} ${f.label ? `(${esc(f.label)})` : ""}</td>
+        <td class="num">${f.max_abs_act_diff.toFixed(2)}</td>
+        <td class="num">${(f.recovery * 100).toFixed(1)}%</td>
+        <td class="num"><button class="small" onclick="loadIntoDeck(${f.feature_id}, 'add')">Steer</button></td>
+      </tr>`).join("");
+
+    view.innerHTML = `
+      <div class="metrics-grid">
+        <div class="metric-box"><div class="k">Clean Diff</div><div class="v">${rep.clean_logit_diff.toFixed(3)}</div></div>
+        <div class="metric-box"><div class="k">Corrupt Diff</div><div class="v">${rep.corrupted_logit_diff.toFixed(3)}</div></div>
+        <div class="metric-box"><div class="k">daftar Run</div><div class="v" style="font-size:13px;">${esc(rep.daftar_run_id || "-")}</div></div>
+      </div>
+      <div class="heatmap-wrap">
+        <table class="hm-table">
+          <thead><tr><th>Layer</th>${tokHeaders}</tr></thead>
+          <tbody>${gridRows}</tbody>
+        </table>
+      </div>
+      ${saeRows ? `<h3 style="font-size:12px;color:var(--muted);margin:12px 0 4px;">Top Causal SAE Latents (L${rep.sae_layer})</h3>
+        <table><thead><tr><th>Feature</th><th class="num">Max |&Delta;act|</th><th class="num">Recovery</th><th></th></tr></thead><tbody>${saeRows}</tbody></table>` : ""}
+    `;
+  } catch (err) {
+    view.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+async function runEval() {
+  const view = document.getElementById("eval-view");
+  view.innerHTML = '<div class="muted">Running ScopeBench 4-axis causal faithfulness benchmark...</div>';
+  try {
+    const sc = await apiPost("/api/eval", { candidate_pool: 5, include_geometry: true });
+    const rows = sc.task_results.map((t) => `
+      <tr>
+        <td>${esc(t.task_id)}</td>
+        <td>${esc(t.category)}</td>
+        <td>#${t.selected_feature_id}${t.selected_feature_label ? ` (${esc(t.selected_feature_label)})` : ""}</td>
+        <td class="num">${(t.necessity * 100).toFixed(1)}%</td>
+        <td class="num">${(t.sufficiency * 100).toFixed(1)}%</td>
+        <td class="num">${(t.selectivity * 100).toFixed(1)}%</td>
+      </tr>`).join("");
+
+    view.innerHTML = `
+      <div class="metrics-grid">
+        <div class="metric-box"><div class="k">1. Necessity</div><div class="v">${(sc.mean_necessity * 100).toFixed(1)}%</div></div>
+        <div class="metric-box"><div class="k">2. Sufficiency</div><div class="v">${(sc.mean_sufficiency * 100).toFixed(1)}%</div></div>
+        <div class="metric-box"><div class="k">3. Selectivity</div><div class="v">${(sc.mean_selectivity * 100).toFixed(1)}%</div></div>
+        <div class="metric-box"><div class="k">4. CE Recovered</div><div class="v">${(sc.ce_loss_recovered * 100).toFixed(2)}%</div></div>
+        <div class="metric-box"><div class="k">Composite</div><div class="v" style="color:var(--accent)">${(sc.composite_faithfulness * 100).toFixed(1)}%</div></div>
+      </div>
+      <div class="muted">Eval <code>${esc(sc.eval_id)}</code> | R&sup2;=${sc.explained_variance_r2.toFixed(4)} | L0=${sc.mean_l0.toFixed(2)} | daftar=${esc(sc.daftar_run_id || "-")}</div>
+      <table>
+        <thead><tr><th>Task</th><th>Category</th><th>Feature</th><th class="num">Nec</th><th class="num">Suf</th><th class="num">Sel</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } catch (err) {
+    view.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+async function runGeometry() {
+  const view = document.getElementById("geo-view");
+  view.innerHTML = '<div class="muted">Computing Linear CKA, Participation Ratio, and SAE polysemanticity...</div>';
+  try {
+    const payload = { top_n_features: 6 };
+    if (document.getElementById("geo-use-steer").checked) {
+      payload.feature_id = Number(document.getElementById("steer-fid").value);
+      payload.kind = document.getElementById("steer-mode").value;
+      payload.value = Number(document.getElementById("steer-val").value);
+    }
+    const g = await apiPost("/api/geometry", payload);
+    const maxPR = Math.max(2, ...g.layer_participation_ratios);
+    const prSvg = buildLineChartSvg(
+      [{ color: "#fbbf24", values: g.layer_participation_ratios }],
+      520,
+      130,
+      Math.ceil(maxPR)
+    );
+    const ckaRows = g.layer_cka_matrix.map((row, i) => {
+      const cells = row.map((v) => {
+        const bg = `rgba(56, 189, 248, ${(0.1 + 0.75 * v).toFixed(2)})`;
+        return `<td style="background:${bg}">${v.toFixed(2)}</td>`;
+      }).join("");
+      return `<tr><th>L${i}</th>${cells}</tr>`;
+    }).join("");
+    const hdr = g.layer_cka_matrix.map((_, i) => `<th>L${i}</th>`).join("");
+    view.innerHTML = `
+      <div class="muted" style="margin-bottom:6px;">
+        Geometry <code>${esc(g.geometry_id)}</code> | Tokens=${g.total_tokens} | Mean Domain Entropy=${g.mean_domain_entropy ?? "-"} | daftar=${esc(g.daftar_run_id || "-")}
+      </div>
+      <div class="muted">Participation Ratio Across Depth</div>
+      ${prSvg}
+      <div class="heatmap-wrap">
+        <table class="hm-table"><thead><tr><th>CKA</th>${hdr}</tr></thead><tbody>${ckaRows}</tbody></table>
+      </div>`;
+  } catch (err) {
+    view.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+async function runSearch() {
+  const query = document.getElementById("search-input").value.trim();
+  const out = document.getElementById("search-results");
+  if (!query) return;
+  out.innerHTML = '<div class="muted">Searching local LanceDB dictionary...</div>';
+  try {
+    const data = await apiPost("/api/search-features", { query, limit: 6, sae_only: false });
+    if (!data.hits.length) {
+      out.innerHTML = '<div class="muted">No indexed features matched. Run <code>tabir autointerp</code> or <code>tabir index-features</code> first.</div>';
+      return;
+    }
+    out.innerHTML = data.hits.map((h) => `
+      <div class="feat-item">
+        <div>
+          <div class="feat-meta">#${h.feature_id} L${h.layer} <span style="color:var(--accent)">${esc(h.label)}</span> (score=${h.score.toFixed(3)})</div>
+          <div class="muted">${esc(h.description)}</div>
+        </div>
+        <button class="small" onclick="loadIntoDeck(${h.feature_id}, 'add')">Steer</button>
+      </div>`).join("");
+  } catch (err) {
+    out.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+async function runAsk() {
+  const request = document.getElementById("ask-input").value.trim();
+  const out = document.getElementById("ask-output");
+  if (!request) return;
+  out.innerHTML = '<div class="muted" style="padding:8px 0;">Routing natural-language lab command...</div>';
+  try {
+    const res = await apiPost("/api/ask", { request });
+    out.innerHTML = `
+      <pre class="out">Router: ${esc(res.router_model)} | Tool: ${esc(res.tool_name)} | Args: ${esc(JSON.stringify(res.arguments))} | daftar: ${esc(res.daftar_run_id || "-")}</pre>`;
+  } catch (err) {
+    out.innerHTML = `<div class="err" style="padding:8px 0;">${esc(err.message)}</div>`;
+  }
+}
+
+async function loadArtifacts() {
+  const view = document.getElementById("artifacts-view");
+  try {
+    const data = await (await fetch("/api/artifacts")).json();
+    if (!data.artifacts.length) {
+      view.innerHTML = '<div class="muted">No saved artifacts yet.</div>';
+      return;
+    }
+    const rows = data.artifacts.map((a) => `
+      <tr>
+        <td>${esc(a.kind)}</td>
+        <td><code>${esc(a.id)}</code></td>
+        <td class="num">${(a.bytes / 1024).toFixed(1)} KB</td>
+      </tr>`).join("");
+    view.innerHTML = `<table><thead><tr><th>Kind</th><th>Artifact ID</th><th class="num">Size</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } catch (err) {
+    view.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+document.getElementById("trace-btn").addEventListener("click", runTrace);
+document.getElementById("steer-btn").addEventListener("click", runIntervene);
+document.getElementById("lens-btn").addEventListener("click", runLogitLens);
+document.getElementById("patch-btn").addEventListener("click", runPatch);
+document.getElementById("eval-btn").addEventListener("click", runEval);
+document.getElementById("geo-btn").addEventListener("click", runGeometry);
+document.getElementById("search-btn").addEventListener("click", runSearch);
+document.getElementById("ask-btn").addEventListener("click", runAsk);
+document.getElementById("artifacts-btn").addEventListener("click", loadArtifacts);
+
+loadStatus().then(() => { runTrace(); loadArtifacts(); });
+</script>
+</body>
+</html>

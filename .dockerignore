@@ -1,0 +1,10 @@
+.venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+models/
+saes/
+tabir_workspace/
+.daftar/
+dist/
+*.egg-info/

@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tabir"
+version = "0.1.0"
+description = "On-device causal mechanistic interpretability workstation for Gemma and Gemma Scope 2"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [
+    { name = "Aslan Satary Dizaji", email = "aslansatary@gmail.com" },
+]
+keywords = [
+    "gemma",
+    "gemma-scope",
+    "mechanistic-interpretability",
+    "sparse-autoencoder",
+    "jumprelu",
+    "activation-patching",
+    "steering",
+    "logit-lens",
+]
+dependencies = [
+    "daftar>=1.3.1",
+    "numpy>=1.26",
+    "pydantic>=2.7",
+    "rich>=13.7",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+torch = [
+    "accelerate>=1.0",
+    "huggingface-hub>=0.25",
+    "safetensors>=0.4.5",
+    "torch>=2.4",
+    "transformers>=4.50",
+]
+search = [
+    "lancedb>=0.15",
+    "pillow>=10.4",
+    "pyarrow>=17.0",
+    "sentence-transformers[image]>=6.1.0",
+]
+ollama = ["ollama>=0.4.7"]
+api = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+all = ["tabir[torch,search,ollama,api]"]
+
+[project.scripts]
+tabir = "tabir.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tabir"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "PIE", "RUF"]
+ignore = ["E501"]

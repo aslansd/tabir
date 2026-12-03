@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+models/
+saes/
+tabir_workspace/
+.daftar/
+.DS_Store
+.vscode/
