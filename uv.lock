@@ -1956,7 +1956,7 @@ wheels = [
 ]
 
 [[package]]
-name = "tabir"
+name = "tabir-interp"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
@@ -2027,7 +2027,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8" },
     { name = "safetensors", marker = "extra == 'torch'", specifier = ">=0.4.5" },
     { name = "sentence-transformers", extras = ["image"], marker = "extra == 'search'", specifier = ">=6.1.0" },
-    { name = "tabir", extras = ["torch", "search", "ollama", "api"], marker = "extra == 'all'" },
+    { name = "tabir-interp", extras = ["torch", "search", "ollama", "api"], marker = "extra == 'all'" },
     { name = "torch", marker = "extra == 'torch'", specifier = ">=2.4" },
     { name = "transformers", marker = "extra == 'torch'", specifier = ">=4.50" },
     { name = "typer", specifier = ">=0.12" },

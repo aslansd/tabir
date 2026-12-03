@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "tabir"
+name = "tabir-interp"
 version = "0.1.0"
 description = "On-device causal mechanistic interpretability workstation for Gemma and Gemma Scope 2"
 readme = "README.md"
@@ -54,7 +54,7 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.8",
 ]
-all = ["tabir[torch,search,ollama,api]"]
+all = ["tabir-interp[torch,search,ollama,api]"]
 
 [project.scripts]
 tabir = "tabir.cli:app"
