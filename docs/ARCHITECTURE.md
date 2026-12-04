@@ -67,7 +67,15 @@ tabir/
 `JumpReLUSAE` implements the exact Gemma Scope 2 parameterization (`w_enc`, `b_enc`, `w_dec`, `b_dec`, `threshold`):
 
 $$
-\begin{aligned} z &= x W_{\text{enc}} + b_{\text{enc}} \\ f(x) &= \max(z, 0) \odot \mathbb{1}[z > \theta] \\ \hat{x} &= f(x) W_{\text{dec}} + b_{\text{dec}} \end{aligned}
+z = x W_{\text{enc}} + b_{\text{enc}}
+$$
+
+$$
+f(x) = \max(z, 0) \odot \mathbf{1}[z > \theta]
+$$
+
+$$
+\hat{x} = f(x) W_{\text{dec}} + b_{\text{dec}}
 $$
 
 ### Error-Preserving Activation Splicing
@@ -75,10 +83,14 @@ $$
 Naive SAE interventions replace $x$ directly with $\hat{x}_{\text{modified}}$, conflating the causal effect of editing latent $i$ with the SAE's residual reconstruction error $\varepsilon = x - \hat{x}$. `JumpReLUSAE.splice()` isolates the causal edit:
 
 $$
-x_{\text{intervened}} = \hat{x}_{\text{modified}} + \bigl(x - \hat{x}_{\text{original}}\bigr)
+x_{\text{intervened}} = \hat{x}_{\text{modified}} + (x - \hat{x}_{\text{original}})
 $$
 
-When `modified_acts == encode(x)`, $x_{\text{intervened}} = x$ identically; when latent $i$ is shifted by $\Delta a_i$, $x_{\text{intervened}} - x = \Delta a_i \, W_{\text{dec}}[i]$.
+When `modified_acts == encode(x)`, $x_{\text{intervened}} = x$ identically. When latent $i$ is shifted by $\Delta a_i$, the residual delta equals:
+
+$$
+x_{\text{intervened}} - x = \Delta a_i W_{\text{dec}}[i]
+$$
 
 ## 4. Subject Hook Harness (`src/tabir/subject.py`)
 
@@ -98,15 +110,19 @@ When `modified_acts == encode(x)`, $x_{\text{intervened}} = x$ identically; when
 `build_sae_hook()` applies composable `FeatureEdit` lists to non-BOS positions (or explicit token indices) and splices the edited sparse vector back into the residual stream. `InterventionEngine` compares baseline and intervened next-token distributions via Kullback–Leibler and Jensen–Shannon divergence:
 
 $$
-D_{\text{KL}}(p \,\Vert\, q) = \sum_v p_v \ln \frac{p_v}{q_v}, \qquad D_{\text{JS}}(p \,\Vert\, q) = \frac{1}{2} D_{\text{KL}}(p \,\Vert\, m) + \frac{1}{2} D_{\text{KL}}(q \,\Vert\, m), \qquad m = \frac{p + q}{2}
+D_{\text{KL}}(p \mathbin{\Vert} q) = \sum_v p_v \ln \frac{p_v}{q_v}
+$$
+
+$$
+D_{\text{JS}}(p \mathbin{\Vert} q) = \frac{1}{2} D_{\text{KL}}(p \mathbin{\Vert} m) + \frac{1}{2} D_{\text{KL}}(q \mathbin{\Vert} m), \qquad m = \frac{p + q}{2}
 $$
 
 ### 5.2 Logit Lens (`src/tabir/logit_lens.py`)
 
-`LogitLensEngine` caches `resid_post` across all layers $\ell \in \{0, \dots, L-1\}$, projects the selected token position through `project_to_logits()`, and computes top-$k$ predictions, target-token probability and 1-based rank, and predictive entropy:
+`LogitLensEngine` caches `resid_post` across all layers $\ell \in \lbrace 0, \dots, L - 1 \rbrace$, projects the selected token position through `project_to_logits()`, and computes top-$k$ predictions, target-token probability and 1-based rank, and predictive entropy:
 
 $$
-H(p^{(\ell)}) = -\sum_v p^{(\ell)}_v \ln p^{(\ell)}_v
+H\left(p^{(\ell)}\right) = -\sum_v p_v^{(\ell)} \ln p_v^{(\ell)}
 $$
 
 When given an `InterventionSpec`, it runs both clean and intervened trajectories so layer-by-layer divergence starts strictly at the hooked layer.
@@ -116,10 +132,20 @@ When given an `InterventionSpec`, it runs both clean and intervened trajectories
 Given a minimal pair `(clean_prompt, corrupted_prompt, target_token, foil_token)`, let $\Delta = \text{logit}(\text{target}) - \text{logit}(\text{foil})$ at the final token position. `ActivationPatchingEngine` sweeps every `(layer, position)` (right-aligned if tokenization lengths differ) and computes normalized recovery:
 
 $$
-\text{Recovery}_{\text{denoise}}(\ell, t) = \frac{\Delta_{\text{patched}}(\ell, t) - \Delta_{\text{corrupt}}}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}, \qquad \text{Recovery}_{\text{noise}}(\ell, t) = \frac{\Delta_{\text{clean}} - \Delta_{\text{patched}}(\ell, t)}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}
+\text{Recovery}_{\text{denoise}}(\ell, t) = \frac{\Delta_{\text{patched}}(\ell, t) - \Delta_{\text{corrupt}}}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}
 $$
 
-When `--with-sae` is supplied, the engine additionally ranks candidate latents at `sae.spec.layer` by $\max_t \lvert f_{\text{clean}}(t, i) - f_{\text{corrupt}}(t, i) \rvert$ and patches each latent individually via `JumpReLUSAE.splice()` to isolate sparse causal features.
+$$
+\text{Recovery}_{\text{noise}}(\ell, t) = \frac{\Delta_{\text{clean}} - \Delta_{\text{patched}}(\ell, t)}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}
+$$
+
+When `--with-sae` is supplied, the engine additionally ranks candidate latents at `sae.spec.layer` by peak differential activation across token positions:
+
+$$
+\max_t \left\lvert f_{\text{clean}}(t, i) - f_{\text{corrupt}}(t, i) \right\rvert
+$$
+
+and patches each latent individually via `JumpReLUSAE.splice()` to isolate sparse causal features.
 
 ## 6. Semantic Feature Dictionary, Local Auto-Interp & Lab Router (Step 3)
 
@@ -145,55 +171,69 @@ When `--with-sae` is supplied, the engine additionally ranks candidate latents a
 
 ### 7.1 Representation Geometry (`src/tabir/geometry.py`)
 
-`GeometryEngine` collects non-BOS residual representations across multi-domain prompts (`geography`, `sentiment`, `neuroscience`, `mathematics`, or custom domains) at every layer $\ell \in \{0, \dots, L-1\}$ and computes three complementary diagnostics:
+`GeometryEngine` collects non-BOS residual representations across multi-domain prompts (`geography`, `sentiment`, `neuroscience`, `mathematics`, or custom domains) at every layer $\ell \in \lbrace 0, \dots, L - 1 \rbrace$ and computes three complementary diagnostics:
 
-1. **Centered Linear CKA (`linear_cka`):** Given column-centered activation matrices $X_c \in \mathbb{R}^{N \times d_1}$ and $Y_c \in \mathbb{R}^{N \times d_2}$,
+#### 1. Centered Linear CKA (`linear_cka`)
 
-   $$
-   \text{CKA}(X, Y) = \frac{\lVert Y_c^\top X_c \rVert_F^2}{\lVert X_c^\top X_c \rVert_F \, \lVert Y_c^\top Y_c \rVert_F} \in [0, 1]
-   $$
+Given column-centered activation matrices $X_c \in \mathbb{R}^{N \times d_1}$ and $Y_c \in \mathbb{R}^{N \times d_2}$:
 
-   computed via Gram matrices $K_X = X_c X_c^\top$ whenever $N \le \max(d_1, d_2)$ for fast execution on wide hidden dimensions. Centered Linear CKA is invariant to orthogonal rotations, isotropic scaling, and uniform constant translations (meaning uniform `ADD` steering cancels at the exact injection layer and reveals drift strictly downstream through attention/MLP/RMSNorm nonlinearities, whereas token-dependent `SCALE`, `CLAMP`, or `ABLATE_ZERO` interventions produce immediate drift at the hooked layer).
+$$
+\text{CKA}(X, Y) = \frac{\lVert Y_c^\top X_c \rVert_F^2}{\lVert X_c^\top X_c \rVert_F \cdot \lVert Y_c^\top Y_c \rVert_F} \in [0, 1]
+$$
 
-2. **Effective Dimensionality / Participation Ratio (`participation_ratio`):** From the covariance eigenvalues $\lambda_i = \sigma_i^2$ of $X_c$,
+Computed via Gram matrices $K_X = X_c X_c^\top$ whenever $N \le \max(d_1, d_2)$ for fast execution on wide hidden dimensions. Centered Linear CKA is invariant to orthogonal rotations, isotropic scaling, and uniform constant translations (meaning uniform `ADD` steering cancels at the exact injection layer and reveals drift strictly downstream through attention/MLP/RMSNorm nonlinearities, whereas token-dependent `SCALE`, `CLAMP`, or `ABLATE_ZERO` interventions produce immediate drift at the hooked layer).
 
-   $$
-   \text{PR}(X) = \frac{\left(\sum_i \lambda_i\right)^2}{\sum_i \lambda_i^2}
-   $$
+#### 2. Effective Dimensionality / Participation Ratio (`participation_ratio`)
 
-   measuring how many orthogonal directions actively carry variance at each layer.
+From the covariance eigenvalues $\lambda_i = \sigma_i^2$ of $X_c$:
 
-3. **SAE Cross-Domain Polysemanticity (`compute_polysemanticity`):** For each active SAE latent $i$ with mean activation $\mu_{d,i}$ across $D$ domains and normalized distribution $p_{d,i} = \mu_{d,i} / \sum_{d'} \mu_{d',i}$,
+$$
+\text{PR}(X) = \frac{\left(\sum_i \lambda_i\right)^2}{\sum_i \lambda_i^2}
+$$
 
-   $$
-   H_{\text{dom}}(i) = -\frac{1}{\ln D} \sum_{d=1}^{D} p_{d,i} \ln p_{d,i} \in [0, 1]
-   $$
+This measures how many orthogonal directions actively carry variance at each layer.
 
-   where $H_{\text{dom}} \to 0$ indicates domain-selective monosemanticity and $H_{\text{dom}} \to 1$ indicates cross-domain polysemanticity, paired with mean co-activation degree ($\mathbb{E}[L_0 - 1 \mid f_i > 0]$).
+#### 3. SAE Cross-Domain Polysemanticity (`compute_polysemanticity`)
+
+For each active SAE latent $i$ with mean activation $\mu_{d,i}$ across $D$ domains:
+
+$$
+p_{d,i} = \frac{\mu_{d,i}}{\sum_{d'=1}^{D} \mu_{d',i}}, \qquad H_{\text{dom}}(i) = -\frac{1}{\ln D} \sum_{d=1}^{D} p_{d,i} \ln p_{d,i} \in [0, 1]
+$$
+
+Here $H_{\text{dom}} \to 0$ indicates domain-selective monosemanticity and $H_{\text{dom}} \to 1$ indicates cross-domain polysemanticity, paired with mean co-activation degree ($\mathbb{E}[L_0 - 1 \mid f_i > 0]$).
 
 ### 7.2 ScopeBench 4-Axis Causal Faithfulness Suite (`src/tabir/evals.py`)
 
-`ScopeBenchEngine` benchmarks an SAE checkpoint across minimal pairs spanning four mechanistic task families (`ioi`, `factual_recall`, `negation`, `refusal_sycophancy`, or custom JSONL via `--suite-file`) plus unrelated control prompts. For each task, it selects the strongest causal latent $i^*$ from the top differential candidate pool (or explicit `candidate_features`) and scores four orthogonal axes:
+`ScopeBenchEngine` benchmarks an SAE checkpoint across minimal pairs spanning four mechanistic task families (`ioi`, `factual_recall`, `negation`, `refusal_sycophancy`, or custom JSONL via `--suite-file`) plus unrelated control prompts. For each task, it selects the strongest causal latent $i^{\star}$ from the top differential candidate pool (or explicit `candidate_features`) and scores four orthogonal axes:
 
-1. **Causal Necessity:** Normalized logit-difference drop when zero-ablating $i^*$ on the clean prompt via error-preserving splicing:
+#### 1. Causal Necessity
 
-   $$
-   \text{Necessity} = \frac{\Delta_{\text{clean}} - \Delta_{\text{ablated}}}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}
-   $$
+Normalized logit-difference drop when zero-ablating $i^{\star}$ on the clean prompt via error-preserving splicing:
 
-2. **Causal Sufficiency:** Normalized logit-difference recovery when patching clean non-BOS activations of $i^*$ onto the right-aligned corrupted prompt:
+$$
+\text{Necessity} = \frac{\Delta_{\text{clean}} - \Delta_{\text{ablated}}}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}
+$$
 
-   $$
-   \text{Sufficiency} = \frac{\Delta_{\text{steered}} - \Delta_{\text{corrupt}}}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}
-   $$
+#### 2. Causal Sufficiency
 
-3. **Selectivity (Collateral Damage Control):** Mean next-token KL divergence $\overline{D}_{\text{KL}}$ across unrelated control prompts when ablating $i^*$, mapped into $(0, 1]$:
+Normalized logit-difference recovery when patching clean non-BOS activations of $i^{\star}$ onto the right-aligned corrupted prompt:
 
-   $$
-   \text{Selectivity} = \exp\bigl(-\overline{D}_{\text{KL}}\bigr)
-   $$
+$$
+\text{Sufficiency} = \frac{\Delta_{\text{steered}} - \Delta_{\text{corrupt}}}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}
+$$
 
-4. **Reconstruction Fidelity:** Multi-prompt $L_0$, $R^2$, cosine similarity, and CE loss recovered across all unique benchmark prompts via `TraceEngine.audit_reconstruction()`, optionally paired with mean Participation Ratio and mean SAE domain entropy.
+#### 3. Selectivity (Collateral Damage Control)
+
+Mean next-token KL divergence across unrelated control prompts when ablating $i^{\star}$, mapped into $(0, 1]$:
+
+$$
+\text{Selectivity} = \exp\left(-\overline{D}_{\text{KL}}\right)
+$$
+
+#### 4. Reconstruction Fidelity
+
+Multi-prompt $L_0$, $R^2$, cosine similarity, and CE loss recovered across all unique benchmark prompts via `TraceEngine.audit_reconstruction()`, optionally paired with mean Participation Ratio and mean SAE domain entropy.
 
 The aggregate **Composite Causal Faithfulness** score averages the clipped $[0, 1]$ values of Necessity, Sufficiency, Selectivity, and CE Loss Recovered, and writes both JSON and Markdown scorecards to `tabir_workspace/evals/`.
 
